@@ -1,32 +1,11 @@
-import { Settings, Gauge, Sparkles } from 'lucide-react';
-import type { AppSettings } from '../types';
+import { Settings } from 'lucide-react';
 
 interface HeaderProps {
-  settings: AppSettings;
   onGoHome: () => void;
-  onToggleSpeed: () => void;
   onOpenSettings: () => void;
 }
 
-export function Header({
-  settings,
-  onGoHome,
-  onToggleSpeed,
-  onOpenSettings,
-}: HeaderProps) {
-  const isSlow = settings.speechRate <= 0.8;
-  const hasKey = settings.apiKey.trim().length > 0;
-
-  let statusClass = 'status-free';
-  let statusLabel = '無料モード';
-  if (settings.demoMode) {
-    statusClass = 'status-demo';
-    statusLabel = 'デモモード';
-  } else if (hasKey) {
-    statusClass = 'status-ready';
-    statusLabel = 'Gemini AI';
-  }
-
+export function Header({ onGoHome, onOpenSettings }: HeaderProps) {
   return (
     <header className="app-header">
       <button
@@ -44,36 +23,15 @@ export function Header({
         </div>
       </button>
 
-      <div className="header-actions">
-        <button
-          type="button"
-          className="pill-btn"
-          onClick={onToggleSpeed}
-          title="読み上げ速度を切り替え"
-        >
-          <Gauge size={14} />
-          <span>{isSlow ? '0.75x' : '1.0x'}</span>
-        </button>
-
-        <button
-          type="button"
-          className={`pill-btn ${statusClass}`}
-          onClick={onOpenSettings}
-          title="翻訳モード・設定を開く"
-        >
-          <Sparkles size={13} />
-          <span>{statusLabel}</span>
-        </button>
-
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={onOpenSettings}
-          aria-label="設定を開く"
-        >
-          <Settings size={18} />
-        </button>
-      </div>
+      <button
+        type="button"
+        className="icon-btn"
+        onClick={onOpenSettings}
+        aria-label="設定を開く"
+        title="設定"
+      >
+        <Settings size={20} />
+      </button>
     </header>
   );
 }

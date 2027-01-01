@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { X, Volume2 } from 'lucide-react';
+import { X } from 'lucide-react';
 import type {
   AppSettings,
   Language,
@@ -10,7 +10,6 @@ import { AudioRecorder } from './services/audioRecorder';
 import {
   runDemoTranslation,
   translateAudioWithGemini,
-  translateTextWithGemini,
 } from './services/geminiTranslator';
 import { FreeSpeechRecognizer } from './services/speechRecognizer';
 import { translateTextFree } from './services/freeTranslator';
@@ -19,37 +18,25 @@ import {
   stopSpeaking,
   unlockSpeechSynthesis,
 } from './services/tts';
-import {
-  loadHistory,
-  loadSettings,
-  saveHistory,
-  saveSettings,
-} from './services/storage';
+import { loadSettings, saveSettings } from './services/storage';
 import { Header } from './components/Header';
 import { TranslationStage } from './components/TranslationStage';
-import { HistoryList } from './components/HistoryList';
 import { ControlDock } from './components/ControlDock';
 import { SettingsModal } from './components/SettingsModal';
 
 export default function App() {
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
-  const [history, setHistory] = useState<TranslationItem[]>(() => loadHistory());
-  const [currentItem, setCurrentItem] = useState<TranslationItem | null>(
-    () => loadHistory()[0] ?? null
-  );
+  const [currentItem, setCurrentItem] = useState<TranslationItem | null>(null);
 
   const [status, setStatus] = useState<RecorderStatus>('idle');
   const [activeLang, setActiveLang] = useState<Language | null>(null);
   const [audioLevel, setAudioLevel] = useState(0);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [liveTranscript, setLiveTranscript] = useState('');
-  const [playingId, setPlayingId] = useState<string | null>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [fullscreenItem, setFullscreenItem] = useState<TranslationItem | null>(
-    null
-  );
 
   const recorderRef = useRef<AudioRecorder | null>(null);
   const speechRecRef = useRef<FreeSpeechRecognizer | null>(null);
@@ -61,10 +48,6 @@ export default function App() {
   useEffect(() => {
     saveSettings(settings);
   }, [settings]);
-
-  useEffect(() => {
-    saveHistory(history);
-  }, [history]);
 
   useEffect(() => {
     return () => {
@@ -83,20 +66,19 @@ export default function App() {
   };
 
   const handleReplay = (item: TranslationItem) => {
-    setCurrentItem(item);
     speakText({
       text: item.translatedText,
       lang: item.targetLang,
       rate: settings.speechRate,
-      onStart: () => setPlayingId(item.id),
-      onEnd: () => setPlayingId((prev) => (prev === item.id ? null : prev)),
-      onError: () => setPlayingId((prev) => (prev === item.id ? null : prev)),
+      onStart: () => setIsPlaying(true),
+      onEnd: () => setIsPlaying(false),
+      onError: () => setIsPlaying(false),
     });
   };
 
   const handleStopSpeaking = () => {
     stopSpeaking();
-    setPlayingId(null);
+    setIsPlaying(false);
   };
 
   const commitTranslation = (
@@ -121,18 +103,15 @@ export default function App() {
     };
 
     setCurrentItem(newItem);
-    setHistory((prev) => [newItem, ...prev]);
 
     if (settings.autoSpeak) {
       speakText({
         text: newItem.translatedText,
         lang: newItem.targetLang,
         rate: settings.speechRate,
-        onStart: () => setPlayingId(newItem.id),
-        onEnd: () =>
-          setPlayingId((prev) => (prev === newItem.id ? null : prev)),
-        onError: () =>
-          setPlayingId((prev) => (prev === newItem.id ? null : prev)),
+        onStart: () => setIsPlaying(true),
+        onEnd: () => setIsPlaying(false),
+        onError: () => setIsPlaying(false),
       });
     }
   };
@@ -159,7 +138,7 @@ export default function App() {
       commitTranslation(lang, result, false);
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : '無料翻訳中にエラーが発生しました'
+        err instanceof Error ? err.message : '翻訳中にエラーが発生しました'
       );
     } finally {
       setStatus('idle');
@@ -168,47 +147,13 @@ export default function App() {
     }
   };
 
-  const handleSubmitText = async (text: string, sourceLang: Language) => {
-    setErrorMsg(null);
-    unlockSpeechSynthesis();
-    stopSpeaking();
-    setPlayingId(null);
-    setActiveLang(sourceLang);
-    setStatus('processing');
-
-    try {
-      const result = hasApiKey
-        ? await translateTextWithGemini({
-            text,
-            sourceLang,
-            apiKey: settings.apiKey,
-            model: settings.model,
-            politeness: settings.politeness,
-          })
-        : await translateTextFree({
-            text,
-            sourceLang,
-            politeness: settings.politeness,
-          });
-      commitTranslation(sourceLang, result, false);
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : '翻訳中にエラーが発生しました'
-      );
-    } finally {
-      setStatus('idle');
-      setActiveLang(null);
-    }
-  };
-
   const handlePressTalk = async (lang: Language) => {
     setErrorMsg(null);
     unlockSpeechSynthesis();
 
-    // 1. Demo mode: 1-tap sample simulation
+    // 1. Demo mode
     if (settings.demoMode) {
-      stopSpeaking();
-      setPlayingId(null);
+      handleStopSpeaking();
       setActiveLang(lang);
       setStatus('processing');
       try {
@@ -225,7 +170,7 @@ export default function App() {
       return;
     }
 
-    // 2. Free Real-Time Mode (Web Speech API + Free Translation API, no API key needed)
+    // 2. Free real-time mode (Web Speech API + Free Translation API)
     if (isFreeMode) {
       if (status === 'recording' && activeLang === lang) {
         const recognizedText = await (speechRecRef.current?.stop() ??
@@ -234,8 +179,7 @@ export default function App() {
         return;
       }
 
-      stopSpeaking();
-      setPlayingId(null);
+      handleStopSpeaking();
       setLiveTranscript('');
 
       if (!speechRecRef.current) {
@@ -282,7 +226,7 @@ export default function App() {
       return;
     }
 
-    // 3. Gemini AI Mode (MediaRecorder -> Gemini multimodal audio)
+    // 3. Gemini AI mode
     if (status === 'recording' && activeLang === lang) {
       clearTimer();
       setStatus('processing');
@@ -312,8 +256,7 @@ export default function App() {
       return;
     }
 
-    stopSpeaking();
-    setPlayingId(null);
+    handleStopSpeaking();
 
     if (!recorderRef.current) {
       recorderRef.current = new AudioRecorder();
@@ -341,25 +284,6 @@ export default function App() {
     }
   };
 
-  const handleToggleSpeed = () => {
-    setSettings((prev) => ({
-      ...prev,
-      speechRate: prev.speechRate <= 0.8 ? 0.95 : 0.75,
-    }));
-  };
-
-  const handleEnableDemo = () => {
-    setSettings((prev) => ({ ...prev, demoMode: true }));
-    setErrorMsg(null);
-  };
-
-  const handleExitDemo = () => {
-    handleStopSpeaking();
-    setSettings((prev) => ({ ...prev, demoMode: false }));
-    setCurrentItem(null);
-    setErrorMsg(null);
-  };
-
   const handleGoHome = () => {
     handleStopSpeaking();
     if (settings.demoMode) {
@@ -369,42 +293,21 @@ export default function App() {
     setErrorMsg(null);
   };
 
-  const handleDeleteHistory = (id: string) => {
-    if (playingId === id) {
-      handleStopSpeaking();
-    }
-    setHistory((prev) => {
-      const next = prev.filter((item) => item.id !== id);
-      if (currentItem?.id === id) {
-        setCurrentItem(next[0] ?? null);
-      }
-      return next;
-    });
-  };
-
-  const handleClearHistory = () => {
-    handleStopSpeaking();
-    setHistory([]);
-    setCurrentItem(null);
-  };
-
   return (
     <div className="app-shell">
       <Header
-        settings={settings}
         onGoHome={handleGoHome}
-        onToggleSpeed={handleToggleSpeed}
         onOpenSettings={() => setIsSettingsOpen(true)}
       />
 
-      <main className="main-content">
+      <main className="main-content main-simple">
         {settings.demoMode && (
           <div className="demo-banner" role="status">
-            <span>デモモード中（サンプル会話で体験中）</span>
+            <span>デモモード中</span>
             <button
               type="button"
               className="demo-exit-btn"
-              onClick={handleExitDemo}
+              onClick={handleGoHome}
             >
               デモを終了してTOPへ
             </button>
@@ -432,31 +335,17 @@ export default function App() {
           liveTranscript={liveTranscript}
           isFreeMode={isFreeMode}
           currentItem={currentItem}
-          isPlaying={Boolean(currentItem && playingId === currentItem.id)}
+          isPlaying={isPlaying}
           onReplay={handleReplay}
           onStopSpeaking={handleStopSpeaking}
-          onShowFullscreen={(item) => setFullscreenItem(item)}
-          onEnableDemo={handleEnableDemo}
-          onOpenSettings={() => setIsSettingsOpen(true)}
           onGoHome={handleGoHome}
-        />
-
-        <HistoryList
-          items={history}
-          playingId={playingId}
-          onReplay={handleReplay}
-          onDelete={handleDeleteHistory}
-          onClearAll={handleClearHistory}
         />
       </main>
 
       <ControlDock
         status={status}
         activeLang={activeLang}
-        demoMode={settings.demoMode}
-        hasApiKey={hasApiKey}
         onPressTalk={handlePressTalk}
-        onSubmitText={handleSubmitText}
       />
 
       {isSettingsOpen && (
@@ -465,57 +354,6 @@ export default function App() {
           onSave={setSettings}
           onClose={() => setIsSettingsOpen(false)}
         />
-      )}
-
-      {fullscreenItem && (
-        <div
-          className="modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label="拡大表示"
-          onClick={() => setFullscreenItem(null)}
-        >
-          <div
-            className="fullscreen-card"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-header" style={{ marginBottom: 0 }}>
-              <span
-                className={`lang-badge ${
-                  fullscreenItem.sourceLang === 'ja' ? 'jp-to-th' : 'th-to-jp'
-                }`}
-              >
-                {fullscreenItem.sourceLang === 'ja'
-                  ? '🇯🇵 → 🇹🇭 タイ語'
-                  : '🇹🇭 → 🇯🇵 日本語'}
-              </span>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => setFullscreenItem(null)}
-                aria-label="拡大表示を閉じる"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <p className="fullscreen-text">{fullscreenItem.translatedText}</p>
-            {fullscreenItem.thaiKatakana && (
-              <p className="fullscreen-katakana">
-                {fullscreenItem.thaiKatakana}
-              </p>
-            )}
-
-            <button
-              type="button"
-              className="speak-primary-btn"
-              onClick={() => handleReplay(fullscreenItem)}
-            >
-              <Volume2 size={19} />
-              <span>音声を再生する</span>
-            </button>
-          </div>
-        </div>
       )}
     </div>
   );

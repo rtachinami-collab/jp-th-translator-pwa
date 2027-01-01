@@ -1,15 +1,4 @@
-import { useState } from 'react';
-import {
-  Volume2,
-  Copy,
-  Check,
-  Maximize2,
-  Sparkles,
-  Settings,
-  Play,
-  VolumeX,
-  Home,
-} from 'lucide-react';
+import { Volume2, VolumeX, Sparkles, Home } from 'lucide-react';
 import type { Language, RecorderStatus, TranslationItem } from '../types';
 
 interface TranslationStageProps {
@@ -23,9 +12,6 @@ interface TranslationStageProps {
   isPlaying: boolean;
   onReplay: (item: TranslationItem) => void;
   onStopSpeaking: () => void;
-  onShowFullscreen: (item: TranslationItem) => void;
-  onEnableDemo: () => void;
-  onOpenSettings: () => void;
   onGoHome: () => void;
 }
 
@@ -42,23 +28,8 @@ export function TranslationStage({
   isPlaying,
   onReplay,
   onStopSpeaking,
-  onShowFullscreen,
-  onEnableDemo,
-  onOpenSettings,
   onGoHome,
 }: TranslationStageProps) {
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
-    } catch {
-      // ignore clipboard errors
-    }
-  };
-
   if (status === 'recording' && activeLang) {
     const isJa = activeLang === 'ja';
     const mm = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
@@ -66,7 +37,7 @@ export function TranslationStage({
 
     return (
       <section
-        className={`stage-card ${isJa ? 'recording-ja' : 'recording-th'}`}
+        className={`stage-card stage-centered ${isJa ? 'recording-ja' : 'recording-th'}`}
         aria-live="polite"
       >
         <div className="live-state">
@@ -113,13 +84,13 @@ export function TranslationStage({
   if (status === 'processing') {
     const isJa = activeLang === 'ja';
     return (
-      <section className="stage-card" aria-live="polite">
+      <section className="stage-card stage-centered" aria-live="polite">
         <div className="live-state">
           <div className="spinner-ring" aria-hidden="true" />
           <p className="live-title">翻訳＆カタカナ発音を作成中...</p>
           <p className="live-sub">
             {isJa
-              ? '日本語をタイ語に翻訳して発音ガイドを生成しています'
+              ? '日本語をタイ語に翻訳しています'
               : 'タイ語を日本語に翻訳しています'}
           </p>
         </div>
@@ -129,30 +100,12 @@ export function TranslationStage({
 
   if (!currentItem) {
     return (
-      <section className="stage-card">
+      <section className="stage-card stage-centered">
         <div className="welcome-box">
           <h2 className="welcome-title">ボタンを押して話すだけ 🎙️</h2>
           <p className="welcome-desc">
-            <strong>APIキー不要・完全無料</strong>で今すぐ使えます。下の「日本語で話す」「タイ語で話す」ボタンを押すと、音声をリアルタイム翻訳してカタカナ発音付きで自動読み上げします。
+            下の「日本語で話す」または「タイ語で話す」を押すと、翻訳結果とカタカナ発音を大きく表示して自動で読み上げます。
           </p>
-          <div className="welcome-actions">
-            <button
-              type="button"
-              className="welcome-cta primary"
-              onClick={onEnableDemo}
-            >
-              <Play size={15} />
-              <span>デモ会話で試す</span>
-            </button>
-            <button
-              type="button"
-              className="welcome-cta"
-              onClick={onOpenSettings}
-            >
-              <Settings size={15} />
-              <span>詳細・AI設定</span>
-            </button>
-          </div>
         </div>
       </section>
     );
@@ -161,7 +114,7 @@ export function TranslationStage({
   const isJpToTh = currentItem.sourceLang === 'ja';
 
   return (
-    <section className="stage-card" aria-live="polite">
+    <section className="stage-card stage-result" aria-live="polite">
       <div className="stage-top-row">
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span className={`lang-badge ${isJpToTh ? 'jp-to-th' : 'th-to-jp'}`}>
@@ -206,24 +159,6 @@ export function TranslationStage({
         >
           {isPlaying ? <VolumeX size={18} /> : <Volume2 size={18} />}
           <span>{isPlaying ? '読み上げを停止' : 'もう一度読み上げる'}</span>
-        </button>
-
-        <button
-          type="button"
-          className="stage-secondary-btn"
-          onClick={() => onShowFullscreen(currentItem)}
-          title="相手に大きく見せる"
-        >
-          <Maximize2 size={16} />
-        </button>
-
-        <button
-          type="button"
-          className="stage-secondary-btn"
-          onClick={() => handleCopy(currentItem.translatedText)}
-          title="翻訳結果をコピー"
-        >
-          {copied ? <Check size={16} color="#6ee7b7" /> : <Copy size={16} />}
         </button>
       </div>
     </section>

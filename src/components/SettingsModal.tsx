@@ -28,6 +28,9 @@ export function SettingsModal({
   const setPoliteness = (politeness: ThaiPoliteness) =>
     setDraft((prev) => ({ ...prev, politeness }));
 
+  const setRate = (speechRate: number) =>
+    setDraft((prev) => ({ ...prev, speechRate }));
+
   return (
     <div
       className="modal-backdrop"
@@ -42,7 +45,7 @@ export function SettingsModal({
         onSubmit={handleSubmit}
       >
         <div className="modal-header">
-          <h2>翻訳・音声設定</h2>
+          <h2>設定</h2>
           <button
             type="button"
             className="icon-btn"
@@ -54,76 +57,40 @@ export function SettingsModal({
         </div>
 
         <div className="mode-info-box">
-          <strong>現在の翻訳エンジン：</strong>
+          <strong>現在のモード：</strong>
           {draft.demoMode
-            ? 'デモモード（固定サンプル）'
+            ? 'デモモード（サンプル会話）'
             : draft.apiKey.trim()
-              ? 'Gemini AI 高精度モード'
+              ? 'Gemini AI モード'
               : '無料リアルタイムモード（APIキー不要）'}
-          <div className="mode-info-sub">
-            APIキーを空にすると、完全無料（ブラウザ音声認識＋無料翻訳＋内蔵カタカナ変換）で動作します。
-          </div>
         </div>
 
         <div className="field-group">
-          <label className="field-label" htmlFor="gemini-api-key">
-            Gemini API キー（任意・高精度AIモード用）
-          </label>
-          <div className="input-row">
-            <input
-              id="gemini-api-key"
-              type={showKey ? 'text' : 'password'}
-              className="field-input"
-              placeholder="空欄のままなら無料モードで動作"
-              value={draft.apiKey}
-              onChange={(e) =>
-                setDraft((prev) => ({
-                  ...prev,
-                  apiKey: e.target.value,
-                  demoMode: e.target.value.trim() ? false : prev.demoMode,
-                }))
-              }
-              autoComplete="off"
-            />
+          <span className="field-label">読み上げ速度</span>
+          <div className="segmented">
             <button
               type="button"
-              className="icon-btn"
-              onClick={() => setShowKey((s) => !s)}
-              aria-label={showKey ? 'キーを隠す' : 'キーを表示'}
+              className={`seg-btn ${draft.speechRate <= 0.8 ? 'active' : ''}`}
+              onClick={() => setRate(0.75)}
             >
-              {showKey ? <EyeOff size={17} /> : <Eye size={17} />}
+              ゆっくり (0.75x)
+            </button>
+            <button
+              type="button"
+              className={`seg-btn ${draft.speechRate > 0.8 && draft.speechRate <= 1.05 ? 'active' : ''}`}
+              onClick={() => setRate(0.95)}
+            >
+              標準 (1.0x)
+            </button>
+            <button
+              type="button"
+              className={`seg-btn ${draft.speechRate > 1.05 ? 'active' : ''}`}
+              onClick={() => setRate(1.15)}
+            >
+              速め (1.15x)
             </button>
           </div>
-          <p className="field-help">
-            APIキーはブラウザ内（localStorage）にのみ保存されます。未入力でも無料モードで音声翻訳できます。
-          </p>
         </div>
-
-        {draft.apiKey.trim() && (
-          <div className="field-group">
-            <label className="field-label" htmlFor="gemini-model">
-              使用Geminiモデル
-            </label>
-            <select
-              id="gemini-model"
-              className="field-select"
-              value={draft.model}
-              onChange={(e) =>
-                setDraft((prev) => ({ ...prev, model: e.target.value }))
-              }
-            >
-              <option value="gemini-2.5-flash">
-                gemini-2.5-flash（推奨・高精度＆高速）
-              </option>
-              <option value="gemini-2.5-flash-lite">
-                gemini-2.5-flash-lite（超高速・軽量）
-              </option>
-              <option value="gemini-2.5-pro">
-                gemini-2.5-pro（最高精度）
-              </option>
-            </select>
-          </div>
-        )}
 
         <div className="field-group">
           <span className="field-label">タイ語の丁寧語（語尾）</span>
@@ -170,10 +137,8 @@ export function SettingsModal({
 
         <div className="toggle-row">
           <div>
-            <div className="toggle-title">デモモード（固定サンプル）</div>
-            <div className="toggle-sub">
-              マイクを使わずにサンプル会話で動作テスト
-            </div>
+            <div className="toggle-title">デモモード（サンプル会話）</div>
+            <div className="toggle-sub">マイクを使わずに動作確認できます</div>
           </div>
           <button
             type="button"
@@ -186,10 +151,62 @@ export function SettingsModal({
           />
         </div>
 
-        <p className="field-help" style={{ marginBottom: 14 }}>
-          📱 <strong>PWAとしてインストール：</strong>
-          iPhoneはSafariの「共有 → ホーム画面に追加」、AndroidはChromeの「アプリをインストール」でポケトークのように全画面で使えます。
-        </p>
+        <div className="field-group" style={{ marginTop: 14 }}>
+          <label className="field-label" htmlFor="gemini-api-key">
+            Gemini API キー（任意）
+          </label>
+          <div className="input-row">
+            <input
+              id="gemini-api-key"
+              type={showKey ? 'text' : 'password'}
+              className="field-input"
+              placeholder="空欄のままなら無料モードで動作"
+              value={draft.apiKey}
+              onChange={(e) =>
+                setDraft((prev) => ({
+                  ...prev,
+                  apiKey: e.target.value,
+                  demoMode: e.target.value.trim() ? false : prev.demoMode,
+                }))
+              }
+              autoComplete="off"
+            />
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setShowKey((s) => !s)}
+              aria-label={showKey ? 'キーを隠す' : 'キーを表示'}
+            >
+              {showKey ? <EyeOff size={17} /> : <Eye size={17} />}
+            </button>
+          </div>
+        </div>
+
+        {draft.apiKey.trim() && (
+          <div className="field-group">
+            <label className="field-label" htmlFor="gemini-model">
+              使用Geminiモデル
+            </label>
+            <select
+              id="gemini-model"
+              className="field-select"
+              value={draft.model}
+              onChange={(e) =>
+                setDraft((prev) => ({ ...prev, model: e.target.value }))
+              }
+            >
+              <option value="gemini-2.5-flash">
+                gemini-2.5-flash（推奨）
+              </option>
+              <option value="gemini-2.5-flash-lite">
+                gemini-2.5-flash-lite（高速）
+              </option>
+              <option value="gemini-2.5-pro">
+                gemini-2.5-pro（高精度）
+              </option>
+            </select>
+          </div>
+        )}
 
         <button type="submit" className="save-btn">
           設定を保存
