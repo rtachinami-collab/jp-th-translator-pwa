@@ -353,6 +353,22 @@ export default function App() {
     setErrorMsg(null);
   };
 
+  const handleExitDemo = () => {
+    handleStopSpeaking();
+    setSettings((prev) => ({ ...prev, demoMode: false }));
+    setCurrentItem(null);
+    setErrorMsg(null);
+  };
+
+  const handleGoHome = () => {
+    handleStopSpeaking();
+    if (settings.demoMode) {
+      setSettings((prev) => ({ ...prev, demoMode: false }));
+    }
+    setCurrentItem(null);
+    setErrorMsg(null);
+  };
+
   const handleDeleteHistory = (id: string) => {
     if (playingId === id) {
       handleStopSpeaking();
@@ -376,11 +392,25 @@ export default function App() {
     <div className="app-shell">
       <Header
         settings={settings}
+        onGoHome={handleGoHome}
         onToggleSpeed={handleToggleSpeed}
         onOpenSettings={() => setIsSettingsOpen(true)}
       />
 
       <main className="main-content">
+        {settings.demoMode && (
+          <div className="demo-banner" role="status">
+            <span>デモモード中（サンプル会話で体験中）</span>
+            <button
+              type="button"
+              className="demo-exit-btn"
+              onClick={handleExitDemo}
+            >
+              デモを終了してTOPへ
+            </button>
+          </div>
+        )}
+
         {errorMsg && (
           <div className="error-banner" role="alert">
             <span>{errorMsg}</span>
@@ -408,6 +438,7 @@ export default function App() {
           onShowFullscreen={(item) => setFullscreenItem(item)}
           onEnableDemo={handleEnableDemo}
           onOpenSettings={() => setIsSettingsOpen(true)}
+          onGoHome={handleGoHome}
         />
 
         <HistoryList

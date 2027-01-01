@@ -8,6 +8,7 @@ import {
   Settings,
   Play,
   VolumeX,
+  Home,
 } from 'lucide-react';
 import type { Language, RecorderStatus, TranslationItem } from '../types';
 
@@ -25,6 +26,7 @@ interface TranslationStageProps {
   onShowFullscreen: (item: TranslationItem) => void;
   onEnableDemo: () => void;
   onOpenSettings: () => void;
+  onGoHome: () => void;
 }
 
 const WAVE_WEIGHTS = [0.35, 0.65, 0.9, 1.0, 0.8, 1.0, 0.85, 0.6, 0.4];
@@ -43,6 +45,7 @@ export function TranslationStage({
   onShowFullscreen,
   onEnableDemo,
   onOpenSettings,
+  onGoHome,
 }: TranslationStageProps) {
   const [copied, setCopied] = useState(false);
 
@@ -160,10 +163,21 @@ export function TranslationStage({
   return (
     <section className="stage-card" aria-live="polite">
       <div className="stage-top-row">
-        <span className={`lang-badge ${isJpToTh ? 'jp-to-th' : 'th-to-jp'}`}>
-          {isJpToTh ? '🇯🇵 日本語 → 🇹🇭 タイ語' : '🇹🇭 タイ語 → 🇯🇵 日本語'}
-        </span>
-        {currentItem.isDemo && <span className="demo-chip">DEMO</span>}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span className={`lang-badge ${isJpToTh ? 'jp-to-th' : 'th-to-jp'}`}>
+            {isJpToTh ? '🇯🇵 日本語 → 🇹🇭 タイ語' : '🇹🇭 タイ語 → 🇯🇵 日本語'}
+          </span>
+          {currentItem.isDemo && <span className="demo-chip">DEMO</span>}
+        </div>
+        <button
+          type="button"
+          className="stage-home-btn"
+          onClick={onGoHome}
+          title="TOP画面に戻る"
+        >
+          <Home size={13} />
+          <span>TOPへ</span>
+        </button>
       </div>
 
       <p className="stage-original">{currentItem.originalText}</p>

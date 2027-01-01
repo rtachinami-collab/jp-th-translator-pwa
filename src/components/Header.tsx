@@ -3,12 +3,14 @@ import type { AppSettings } from '../types';
 
 interface HeaderProps {
   settings: AppSettings;
+  onGoHome: () => void;
   onToggleSpeed: () => void;
   onOpenSettings: () => void;
 }
 
 export function Header({
   settings,
+  onGoHome,
   onToggleSpeed,
   onOpenSettings,
 }: HeaderProps) {
@@ -27,7 +29,12 @@ export function Header({
 
   return (
     <header className="app-header">
-      <div className="brand">
+      <button
+        type="button"
+        className="brand brand-btn"
+        onClick={onGoHome}
+        title="TOP画面に戻る"
+      >
         <div className="brand-icon" aria-hidden="true">
           あ⇔ก
         </div>
@@ -35,7 +42,7 @@ export function Header({
           <h1>SawadeeTalk</h1>
           <span className="brand-sub">日本語 ⇔ タイ語 音声翻訳</span>
         </div>
-      </div>
+      </button>
 
       <div className="header-actions">
         <button
