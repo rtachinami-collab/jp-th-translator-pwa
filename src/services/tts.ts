@@ -1,6 +1,7 @@
 import type { Language } from '../types';
 
 let cachedVoices: SpeechSynthesisVoice[] = [];
+let pendingSpeakTimer: number | null = null;
 
 function loadVoices(): SpeechSynthesisVoice[] {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
@@ -25,7 +26,6 @@ function pickVoice(lang: Language): SpeechSynthesisVoice | null {
   const targetPrefix = lang === 'th' ? 'th' : 'ja';
   const targetExact = lang === 'th' ? 'th-th' : 'ja-jp';
 
-  // Prefer native/natural voices (Google, Apple Kanya/Kyoko/O-Ren, Microsoft Premwadee/Nanami)
   const matching = voices.filter((v) =>
     v.lang.toLowerCase().replace('_', '-').startsWith(targetPrefix)
   );
@@ -48,23 +48,35 @@ function pickVoice(lang: Language): SpeechSynthesisVoice | null {
 }
 
 /**
- * Call inside a direct user gesture (button tap) to unlock mobile Safari TTS
+ * Call inside a direct user gesture (button tap) to unlock mobile Safari/Chrome TTS
  */
 export function unlockSpeechSynthesis(): void {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   try {
     loadVoices();
-    const silent = new SpeechSynthesisUtterance('');
+    const synth = window.speechSynthesis;
+    if (synth.paused) {
+      synth.resume();
+    }
+    const silent = new SpeechSynthesisUtterance(' ');
     silent.volume = 0;
-    window.speechSynthesis.speak(silent);
+    silent.rate = 10;
+    synth.speak(silent);
   } catch {
     // ignore
   }
 }
 
 export function stopSpeaking(): void {
+  if (pendingSpeakTimer !== null) {
+    clearTimeout(pendingSpeakTimer);
+    pendingSpeakTimer = null;
+  }
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  window.speechSynthesis.cancel();
+  const synth = window.speechSynthesis;
+  if (synth.speaking || synth.pending) {
+    synth.cancel();
+  }
 }
 
 export function speakText(params: {
@@ -86,22 +98,46 @@ export function speakText(params: {
     return false;
   }
 
-  window.speechSynthesis.cancel();
-
-  const utterance = new SpeechSynthesisUtterance(trimmed);
-  utterance.lang = params.lang === 'th' ? 'th-TH' : 'ja-JP';
-  utterance.rate = params.rate ?? 0.95;
-  utterance.pitch = 1.0;
-
-  const voice = pickVoice(params.lang);
-  if (voice) {
-    utterance.voice = voice;
+  if (pendingSpeakTimer !== null) {
+    clearTimeout(pendingSpeakTimer);
+    pendingSpeakTimer = null;
   }
 
-  utterance.onstart = () => params.onStart?.();
-  utterance.onend = () => params.onEnd?.();
-  utterance.onerror = () => params.onError?.();
+  const synth = window.speechSynthesis;
+  const wasActive = synth.speaking || synth.pending;
+  if (wasActive) {
+    synth.cancel();
+  }
 
-  window.speechSynthesis.speak(utterance);
+  const doSpeak = () => {
+    pendingSpeakTimer = null;
+    if (synth.paused) {
+      synth.resume();
+    }
+
+    const utterance = new SpeechSynthesisUtterance(trimmed);
+    utterance.lang = params.lang === 'th' ? 'th-TH' : 'ja-JP';
+    utterance.rate = params.rate ?? 0.95;
+    utterance.pitch = 1.0;
+
+    const voice = pickVoice(params.lang);
+    if (voice) {
+      utterance.voice = voice;
+    }
+
+    utterance.onstart = () => params.onStart?.();
+    utterance.onend = () => params.onEnd?.();
+    utterance.onerror = () => params.onError?.();
+
+    synth.speak(utterance);
+  };
+
+  // Avoid iOS Safari bug where cancel() immediately followed by speak() drops the utterance
+  if (wasActive) {
+    pendingSpeakTimer = window.setTimeout(doSpeak, 65);
+  } else {
+    doSpeak();
+  }
+
   return true;
 }

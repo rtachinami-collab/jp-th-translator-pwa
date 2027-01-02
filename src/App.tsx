@@ -147,6 +147,34 @@ export default function App() {
     }
   };
 
+  const finishGeminiRecording = async (lang: Language) => {
+    clearTimer();
+    setStatus('processing');
+    setAudioLevel(0);
+    try {
+      const recorded = await recorderRef.current!.stop();
+      const result = await translateAudioWithGemini({
+        base64Audio: recorded.base64,
+        mimeType: recorded.mimeType,
+        sourceLang: lang,
+        apiKey: settings.apiKey,
+        model: settings.model,
+        politeness: settings.politeness,
+      });
+      commitTranslation(lang, result, false);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : '音声翻訳中にエラーが発生しました'
+      );
+    } finally {
+      setStatus('idle');
+      setActiveLang(null);
+      setElapsedSec(0);
+    }
+  };
+
   const handlePressTalk = async (lang: Language) => {
     setErrorMsg(null);
     unlockSpeechSynthesis();
@@ -189,6 +217,7 @@ export default function App() {
       try {
         speechRecRef.current.start({
           lang,
+          silenceMs: settings.silenceMs,
           onTranscript: (text) => setLiveTranscript(text),
           onAutoEnd: (finalText) => {
             if (finalText) {
@@ -228,31 +257,7 @@ export default function App() {
 
     // 3. Gemini AI mode
     if (status === 'recording' && activeLang === lang) {
-      clearTimer();
-      setStatus('processing');
-      setAudioLevel(0);
-      try {
-        const recorded = await recorderRef.current!.stop();
-        const result = await translateAudioWithGemini({
-          base64Audio: recorded.base64,
-          mimeType: recorded.mimeType,
-          sourceLang: lang,
-          apiKey: settings.apiKey,
-          model: settings.model,
-          politeness: settings.politeness,
-        });
-        commitTranslation(lang, result, false);
-      } catch (err) {
-        setErrorMsg(
-          err instanceof Error
-            ? err.message
-            : '音声翻訳中にエラーが発生しました'
-        );
-      } finally {
-        setStatus('idle');
-        setActiveLang(null);
-        setElapsedSec(0);
-      }
+      await finishGeminiRecording(lang);
       return;
     }
 
@@ -263,7 +268,12 @@ export default function App() {
     }
 
     try {
-      await recorderRef.current.start((level) => setAudioLevel(level));
+      await recorderRef.current.start((level) => setAudioLevel(level), {
+        silenceMs: settings.silenceMs,
+        onSilenceEnd: () => {
+          void finishGeminiRecording(lang);
+        },
+      });
       setActiveLang(lang);
       setElapsedSec(0);
       setStatus('recording');

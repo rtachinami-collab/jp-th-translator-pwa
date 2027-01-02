@@ -31,6 +31,9 @@ export function SettingsModal({
   const setRate = (speechRate: number) =>
     setDraft((prev) => ({ ...prev, speechRate }));
 
+  const setSilenceMs = (silenceMs: number) =>
+    setDraft((prev) => ({ ...prev, silenceMs }));
+
   return (
     <div
       className="modal-backdrop"
@@ -63,6 +66,33 @@ export function SettingsModal({
             : draft.apiKey.trim()
               ? 'Gemini AI モード'
               : '無料リアルタイムモード（APIキー不要）'}
+        </div>
+
+        <div className="field-group">
+          <span className="field-label">話し終わりの自動翻訳（無音の待ち時間）</span>
+          <div className="segmented">
+            <button
+              type="button"
+              className={`seg-btn ${draft.silenceMs <= 900 ? 'active' : ''}`}
+              onClick={() => setSilenceMs(800)}
+            >
+              短め (0.8秒)
+            </button>
+            <button
+              type="button"
+              className={`seg-btn ${draft.silenceMs > 900 && draft.silenceMs <= 1400 ? 'active' : ''}`}
+              onClick={() => setSilenceMs(1200)}
+            >
+              標準 (1.2秒)
+            </button>
+            <button
+              type="button"
+              className={`seg-btn ${draft.silenceMs > 1400 ? 'active' : ''}`}
+              onClick={() => setSilenceMs(1800)}
+            >
+              長め (1.8秒)
+            </button>
+          </div>
         </div>
 
         <div className="field-group">

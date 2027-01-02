@@ -53,7 +53,10 @@ export class AudioRecorder {
   private rafId: number | null = null;
   private isStopping = false;
 
-  async start(onLevel?: (level: number) => void): Promise<void> {
+  async start(
+    onLevel?: (level: number) => void,
+    options?: { silenceMs?: number; onSilenceEnd?: () => void }
+  ): Promise<void> {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       throw new Error(
         'このブラウザはマイク録音に対応していません（HTTPS環境または対応ブラウザをお使いください）'
@@ -74,8 +77,8 @@ export class AudioRecorder {
     this.stream = stream;
 
     const mimeType = detectSupportedMimeType();
-    const options: MediaRecorderOptions = mimeType ? { mimeType } : {};
-    const recorder = new MediaRecorder(stream, options);
+    const recorderOptions: MediaRecorderOptions = mimeType ? { mimeType } : {};
+    const recorder = new MediaRecorder(stream, recorderOptions);
     this.mediaRecorder = recorder;
 
     recorder.ondataavailable = (e) => {
@@ -84,8 +87,8 @@ export class AudioRecorder {
       }
     };
 
-    // Audio level meter for live waveform
-    if (onLevel) {
+    // Audio level meter + optional silence auto-stop
+    if (onLevel || options?.onSilenceEnd) {
       try {
         const AudioContextClass =
           window.AudioContext ||
@@ -100,6 +103,11 @@ export class AudioRecorder {
           this.audioCtx = ctx;
           this.analyser = analyser;
 
+          const silenceMs = options?.silenceMs ?? 1200;
+          let hasSpoken = false;
+          let lastVoiceAt = Date.now();
+          let silenceFired = false;
+
           const dataArray = new Uint8Array(analyser.frequencyBinCount);
           const tick = () => {
             if (!this.analyser || this.isStopping) return;
@@ -111,7 +119,23 @@ export class AudioRecorder {
             }
             const rms = Math.sqrt(sumSq / dataArray.length);
             const scaled = Math.min(1, rms * 4.2);
-            onLevel(scaled);
+            onLevel?.(scaled);
+
+            if (scaled > 0.14) {
+              hasSpoken = true;
+              lastVoiceAt = Date.now();
+            } else if (
+              hasSpoken &&
+              !silenceFired &&
+              silenceMs > 0 &&
+              options?.onSilenceEnd &&
+              Date.now() - lastVoiceAt >= silenceMs
+            ) {
+              silenceFired = true;
+              options.onSilenceEnd();
+              return;
+            }
+
             this.rafId = requestAnimationFrame(tick);
           };
           this.rafId = requestAnimationFrame(tick);

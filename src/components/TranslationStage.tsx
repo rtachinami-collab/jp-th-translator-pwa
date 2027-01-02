@@ -75,7 +75,9 @@ export function TranslationStage({
                 : 'พูดภาษาไทยได้เลยครับ / ค่ะ'}
             </p>
           )}
-          <p className="live-sub">話し終わったら下のボタンをもう一度タップ</p>
+          <p className="live-sub">
+            話し終わって約1秒待つと自動で翻訳＆音声再生します
+          </p>
         </div>
       </section>
     );

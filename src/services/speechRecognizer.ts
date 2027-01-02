@@ -59,10 +59,19 @@ export class FreeSpeechRecognizer {
   private finalTranscript = '';
   private interimTranscript = '';
   private stoppedManually = false;
+  private silenceTimer: number | null = null;
   private resolveStop: ((text: string) => void) | null = null;
+
+  private clearSilenceTimer(): void {
+    if (this.silenceTimer !== null) {
+      clearTimeout(this.silenceTimer);
+      this.silenceTimer = null;
+    }
+  }
 
   start(params: {
     lang: Language;
+    silenceMs?: number;
     onTranscript: (text: string) => void;
     onAutoEnd?: (finalText: string) => void;
     onError: (message: string) => void;
@@ -70,7 +79,7 @@ export class FreeSpeechRecognizer {
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
       throw new Error(
-        'このブラウザは無料の音声認識（Web Speech API）に非対応です。Chrome / Safari / Edge をお使いいただくか、下のテキスト入力をご利用ください。'
+        'このブラウザは無料の音声認識（Web Speech API）に非対応です。Chrome / Safari / Edge をお使いください。'
       );
     }
 
@@ -79,6 +88,8 @@ export class FreeSpeechRecognizer {
     this.interimTranscript = '';
     this.stoppedManually = false;
     this.resolveStop = null;
+
+    const silenceMs = params.silenceMs ?? 1200;
 
     const isIOS =
       typeof navigator !== 'undefined' &&
@@ -104,10 +115,27 @@ export class FreeSpeechRecognizer {
         }
       }
       this.interimTranscript = interim;
-      params.onTranscript((this.finalTranscript + this.interimTranscript).trim());
+      const combined = (this.finalTranscript + this.interimTranscript).trim();
+      params.onTranscript(combined);
+
+      // Auto-finish after `silenceMs` of pause once the user has spoken
+      if (combined && silenceMs > 0) {
+        this.clearSilenceTimer();
+        this.silenceTimer = window.setTimeout(() => {
+          this.silenceTimer = null;
+          if (!this.stoppedManually && this.recognition) {
+            try {
+              this.recognition.stop();
+            } catch {
+              // ignore
+            }
+          }
+        }, silenceMs);
+      }
     };
 
     rec.onerror = (event) => {
+      this.clearSilenceTimer();
       if (event.error === 'aborted' && this.stoppedManually) return;
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         params.onError(
@@ -123,6 +151,7 @@ export class FreeSpeechRecognizer {
     };
 
     rec.onend = () => {
+      this.clearSilenceTimer();
       const combined = (this.finalTranscript + this.interimTranscript).trim();
       this.recognition = null;
       if (this.resolveStop) {
@@ -139,6 +168,7 @@ export class FreeSpeechRecognizer {
 
   stop(): Promise<string> {
     this.stoppedManually = true;
+    this.clearSilenceTimer();
     const currentText = (this.finalTranscript + this.interimTranscript).trim();
 
     if (!this.recognition) {
@@ -168,6 +198,7 @@ export class FreeSpeechRecognizer {
 
   cancel(): void {
     this.stoppedManually = true;
+    this.clearSilenceTimer();
     this.resolveStop = null;
     if (this.recognition) {
       try {

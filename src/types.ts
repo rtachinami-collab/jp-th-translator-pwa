@@ -21,6 +21,8 @@ export interface AppSettings {
   speechRate: number;
   autoSpeak: boolean;
   demoMode: boolean;
+  /** Milliseconds of silence after speaking before auto-translating */
+  silenceMs: number;
 }
 
 export type RecorderStatus = 'idle' | 'recording' | 'processing' | 'error';

@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   speechRate: 0.95,
   autoSpeak: true,
   demoMode: false,
+  silenceMs: 1200,
 };
 
 export function loadSettings(): AppSettings {
